@@ -22,6 +22,14 @@ impl Drop for Directory {
 
 const GITHUB: &str = "https://github.com/leepokai/Codync/releases";
 
+#[test]
+fn self_hosted_updates_stay_under_the_owners_control() {
+    assert_eq!(super::Config::default().automatic, !crate::environment::SELF_HOSTED);
+    if crate::environment::SELF_HOSTED {
+        assert!(super::route(std::path::Path::new("/tmp/codync-host")).is_err());
+    }
+}
+
 fn manifest() -> release::Release {
     release::Release {
         version: "3.0.0".into(),

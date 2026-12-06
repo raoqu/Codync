@@ -1,5 +1,18 @@
 Codync has three parts that update separately: the desktop app, the host that runs your bots, and the iPhone app. On macOS and Windows the host ships inside the desktop app and updates with it. On Linux, and on any computer where you installed only the host, the host updates on its own. The iPhone app comes from the App Store.
 
+## Locally managed builds
+
+This fork can be compiled with `CODYNC_SELF_HOSTED=1` for the host and desktop app. That build
+does not require a particular app or host version before connecting, and never downloads or
+installs official releases, even when automatic updates were previously enabled. Update it by
+building and installing another version from this fork when you choose. Feature availability
+and actual protocol errors still apply.
+
+The **Self-hosted macOS** GitHub Actions workflow produces an Apple silicon desktop ZIP and
+standalone host. Keep a backup of your binary and data before replacing them. These builds
+use your existing Codync data and do not require the upstream maintainer's signing keys.
+The update controls described below apply to official builds made without this switch.
+
 ## The desktop app
 
 The desktop app checks for a new release every day, downloads it, and installs it when you're not using the computer. Both are on by default.

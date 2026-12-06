@@ -1,5 +1,24 @@
 # Client and host compatibility
 
+## Self-hosted builds
+
+This fork supports an owner-managed build with `CODYNC_SELF_HOSTED=1` **at compile time** for
+both the Rust host and Electron app. The host advertises `minApp: "0.0.0"`, and its terminal
+client and desktop app do not stop connections or sending based on version floors. Feature
+availability checks and real transport/decoding errors still apply; disabling version floors
+does not add support for an incompatible protocol. Existing phone apps can connect without
+the host requiring an App Store upgrade.
+
+Self-hosted binaries neither check for nor install official releases, including remote update
+requests and saved automatic-update preferences. Updates are manual replacements built from
+this fork. Official builds made without this switch retain their existing update policy.
+
+The **Self-hosted macOS** GitHub Actions workflow builds the Apple silicon standalone host and
+desktop ZIP without the upstream maintainer's signing keys. Download its artifact, keep a
+backup of the current binary and database, stop the old service/app, then replace them. The
+app retains the production identity and uses the existing `~/.codync` data. This local macOS
+build does not change the iOS or Android binaries or the hosted Codync Cloud update policy.
+
 Clients (iPhone, desktop app on macOS, Linux and Windows, terminal client) and the host update on
 different schedules: the iPhone app waits for App Review, the desktop app and standalone hosts
 update when their owner (or the automatic updater, on by default for hosts that update themselves) installs a release. Any client can

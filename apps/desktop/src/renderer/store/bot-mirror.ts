@@ -1,5 +1,6 @@
 import type { HostAlert } from '@shared/alerts'
 import { checkVersions, isBelow, type VersionMismatch } from '@shared/compat'
+import { SELF_HOSTED } from '@shared/deployment'
 import { mixesAgents } from '@shared/fallbacks'
 import {
   type AccessRequest,
@@ -278,6 +279,7 @@ export class BotMirror extends Observable {
   }
 
   get mismatch(): VersionMismatch | null {
+    if (SELF_HOSTED) return null
     if (!this.hostVersion) return null
     const found = checkVersions(this.appVersion, this.hostVersion.version, this.hostVersion.minApp)
     if (found) return found

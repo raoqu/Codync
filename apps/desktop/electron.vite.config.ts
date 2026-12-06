@@ -3,15 +3,18 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 
+const define = { __CODYNC_SELF_HOSTED__: JSON.stringify(process.env.CODYNC_SELF_HOSTED === '1') }
+
 // Fresh macOS checkouts must include SF Symbols without a separate manual icons step.
 if (process.platform === 'darwin') {
   execFileSync('swift', [resolve('tools/export-symbols.swift')], { stdio: 'inherit' })
 }
 
 export default defineConfig({
-  main: {},
-  preload: {},
+  main: { define },
+  preload: { define },
   renderer: {
+    define,
     resolve: { alias: { '@shared': resolve('src/shared') } },
     server: { fs: { allow: [resolve('..')] } },
     plugins: [react()],

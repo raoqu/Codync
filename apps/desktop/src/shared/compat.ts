@@ -1,5 +1,6 @@
 // Phone/host compatibility: each side names the oldest version of the other it still works
 // with (docs/reference/compatibility.md). Mirrors host/src/compat.rs.
+import { SELF_HOSTED } from './deployment.ts'
 
 export type VersionMismatch =
   | { kind: 'updateApp'; minimum: string }
@@ -39,6 +40,7 @@ export function isBelow(version: string, minimum: string): boolean {
 }
 
 export function checkVersions(app: string, hostVersion: string, minApp: string | null | undefined): VersionMismatch | null {
+  if (SELF_HOSTED) return null
   if (minApp && isBelow(app, minApp)) return { kind: 'updateApp', minimum: minApp }
   if (isBelow(hostVersion, MIN_HOST)) return { kind: 'updateHost', version: hostVersion, minimum: MIN_HOST }
   return null

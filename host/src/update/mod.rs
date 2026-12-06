@@ -33,7 +33,7 @@ impl Default for Config {
 }
 
 const fn on() -> bool {
-    true
+    !crate::environment::SELF_HOSTED
 }
 
 /// A release build of a standalone binary that the installed service runs: the hosts that
@@ -114,9 +114,7 @@ pub fn latest_version() -> Option<String> {
 /// at login, GitHub unreachable) is tried again sooner, from a minute up to every 30 minutes. Release builds
 /// on platforms with releases only: a development host never offers one.
 pub async fn release_watch() {
-    if crate::environment::Environment::current() != crate::environment::Environment::Main
-        || release::platform().is_err()
-    {
+    if crate::environment::Environment::current().require_release_updates().is_err() || release::platform().is_err() {
         return;
     }
     let mut retry = Duration::from_mins(1);
@@ -395,7 +393,7 @@ async fn install_available(port: u16) {
 }
 
 pub async fn automatic_loop(hub: Arc<Hub>) {
-    if crate::environment::Environment::current() != crate::environment::Environment::Main {
+    if crate::environment::Environment::current().require_release_updates().is_err() {
         return;
     }
     let mut last_check = None;

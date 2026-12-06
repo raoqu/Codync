@@ -8,7 +8,7 @@ use serde_json::Value;
 /// Raise it only when this host stops sending or accepting something older clients depend on;
 /// the release gate (tools/release-gate.py) then offers the release once the App Store has that
 /// iPhone app.
-pub const MIN_APP: &str = "2.57.0";
+pub const MIN_APP: &str = if crate::environment::SELF_HOSTED { "0.0.0" } else { "2.57.0" };
 
 /// The oldest host the terminal client works with.
 pub const MIN_HOST: &str = "2.20.1";
@@ -50,6 +50,13 @@ pub fn at_least(version: &str, minimum: &str) -> bool {
 /// Checks a client of version `app` with floor `min_host` against a host's `hello`.
 /// Hosts that predate `minApp` only get the floor check.
 pub fn check(app: &str, min_host: &str, hello: &Value) -> Option<Mismatch> {
+    if crate::environment::SELF_HOSTED {
+        return None;
+    }
+    check_floors(app, min_host, hello)
+}
+
+fn check_floors(app: &str, min_host: &str, hello: &Value) -> Option<Mismatch> {
     if let Some(minimum) = hello["minApp"].as_str()
         && below(app, minimum)
     {
@@ -63,6 +70,15 @@ pub fn check(app: &str, min_host: &str, hello: &Value) -> Option<Mismatch> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn self_hosted_build_does_not_require_an_upgrade() {
+        if crate::environment::SELF_HOSTED {
+            assert_eq!(MIN_APP, "0.0.0");
+            assert_eq!(check("1.0.0", "99.0.0", &json!({"version": "0.1.0", "minApp": "99.0.0"})), None);
+            assert!(crate::environment::Environment::Main.require_release_updates().is_err());
+        }
+    }
 
     #[test]
     fn floors_never_exceed_this_release() {
@@ -96,6 +112,7 @@ mod tests {
 
     #[test]
     fn decides_which_side_updates() {
+        let check = check_floors;
         let host = |version: &str, min_app: Option<&str>| {
             let mut h = json!({"version": version});
             if let Some(m) = min_app {

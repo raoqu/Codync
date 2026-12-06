@@ -1,5 +1,11 @@
 //! Build identity. Development and production must never own the same service or data.
 
+/// A locally managed build: versions and replacements are controlled by its owner.
+pub const SELF_HOSTED: bool = match option_env!("CODYNC_SELF_HOSTED") {
+    Some(value) => matches!(value.as_bytes(), b"1"),
+    None => false,
+};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Environment {
     Main,
@@ -94,6 +100,7 @@ impl Environment {
     }
 
     pub fn require_release_updates(self) -> anyhow::Result<()> {
+        anyhow::ensure!(!SELF_HOSTED, "This self-hosted build is updated manually from its own source");
         anyhow::ensure!(
             self == Self::Main,
             "Codync Dev does not install production updates; rebuild the development app"
@@ -127,6 +134,6 @@ mod tests {
             assert_ne!(main, dev);
         }
         assert!(Dev.require_release_updates().is_err());
-        assert!(Main.require_release_updates().is_ok());
+        assert_eq!(Main.require_release_updates().is_ok(), !super::SELF_HOSTED);
     }
 }

@@ -1,0 +1,115 @@
+name: Self-hosted macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/self-hosted-no-forced-updates]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-hosted-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      CODYNC_ENV: main
+      CODYNC_SELF_HOSTED: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install Rust
+        working-directory: host
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: host
+          shared-key: self-hosted-macos
+      - name: Desktop checks
+        working-directory: apps/desktop
+        env:
+          CODYNC_SELF_HOSTED: '0'
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm test
+      - name: Host compatibility and update policy tests
+        working-directory: host
+        run: |
+          cargo fmt --check
+          cargo test --locked --bin codync-host compat::
+          cargo test --locked --bin codync-host environment::
+          cargo test --locked --bin codync-host update::tests::
+      - name: Build pinned standalone host
+        working-directory: host
+        run: |
+          cargo build --locked --profile dev-app --target aarch64-apple-darwin
+          mkdir -p ../apps/desktop/build/native
+          cp target/aarch64-apple-darwin/dev-app/codync-host ../apps/desktop/build/native/codync-host
+          ../apps/desktop/build/native/codync-host compat | tee ../self-hosted-compat.json
+          python3 -c 'import json; assert json.load(open("../self-hosted-compat.json"))["minApp"] == "0.0.0"'
+      - name: Build native helpers
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate --spec apps/project.yml
+          node apps/desktop/tools/native-screen.mjs main
+          node apps/desktop/tools/native-speech.mjs
+      - name: Package local desktop
+        working-directory: apps/desktop
+        run: |
+          node tools/account-config.mjs main
+          npm run build
+          npx electron-builder --mac --arm64 --config tools/self-hosted-builder.cjs --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codync-self-hosted-macos-arm64
+          path: |
+            apps/desktop/dist/codync-self-hosted-macos-arm64.zip
+            apps/desktop/build/native/codync-host
+            self-hosted-compat.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build isolated test host
+        working-directory: host
+        env:
+          CODYNC_ENV: dev
+        run: cargo build --locked --profile dev-app
+      - name: Start isolated headless desktop
+        working-directory: apps/desktop
+        env:
+          CODYNC_ENV: dev
+          CODYNC_HOST_BIN: ${{ github.workspace }}/host/target/dev-app/codync-host
+        run: |
+          npm run dev -- --sandbox --cdp > "$RUNNER_TEMP/sandbox.log" 2>&1 &
+          for _ in $(seq 1 150); do
+            cdp=$(grep -o 'DevTools protocol *127.0.0.1:[0-9]*' "$RUNNER_TEMP/sandbox.log" | grep -o '[0-9]*$' || true)
+            if [ -n "$cdp" ] && curl -sf "http://127.0.0.1:$cdp/json/version" > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/sandbox.log"
+          exit 1
+      - name: Desktop end-to-end suite
+        working-directory: apps/desktop
+        run: npm run e2e
+      - name: Stop test sandbox
+        if: always()
+        run: node tools/stop-port.mjs --sandbox
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: self-hosted-test-logs
+          path: |
+            apps/desktop/test-results
+            ${{ runner.temp }}/sandbox.log
