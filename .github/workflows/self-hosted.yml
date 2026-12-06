@@ -20,6 +20,7 @@ jobs:
     env:
       CODYNC_ENV: main
       CODYNC_SELF_HOSTED: '1'
+      CARGO_BUILD_TARGET: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,7 +75,7 @@ jobs:
         working-directory: apps/desktop
         env:
           CODYNC_ENV: dev
-          CODYNC_HOST_BIN: ${{ github.workspace }}/host/target/dev-app/codync-host
+          CODYNC_HOST_BIN: ${{ github.workspace }}/host/target/aarch64-apple-darwin/dev-app/codync-host
         run: |
           npm run dev -- --sandbox --cdp > "$RUNNER_TEMP/sandbox.log" 2>&1 &
           for _ in $(seq 1 150); do
