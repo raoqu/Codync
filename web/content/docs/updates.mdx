@@ -1,17 +1,20 @@
 Codync has three parts that update separately: the desktop app, the host that runs your bots, and the iPhone app. On macOS and Windows the host ships inside the desktop app and updates with it. On Linux, and on any computer where you installed only the host, the host updates on its own. The iPhone app comes from the App Store.
 
-## Locally managed builds
+## Locally managed hosts
 
-This fork can be compiled with `CODYNC_SELF_HOSTED=1` for the host and desktop app. That build
-does not require a particular app or host version before connecting, and never downloads or
-installs official releases, even when automatic updates were previously enabled. Update it by
-building and installing another version from this fork when you choose. Feature availability
-and actual protocol errors still apply.
+This fork can compile `codync-host` with `CODYNC_ENV=main CODYNC_SELF_HOSTED=1`. It does not
+require your desktop or phone app to meet a minimum version before connecting, and never
+downloads or installs official host releases, even if automatic updates were previously on.
+Update it by building and replacing the host binary yourself when you choose.
 
-The **Self-hosted macOS** GitHub Actions workflow produces an Apple silicon desktop ZIP and
-standalone host. Keep a backup of your binary and data before replacing them. These builds
-use your existing Codync data and do not require the upstream maintainer's signing keys.
-The update controls described below apply to official builds made without this switch.
+The upstream 2.57.0 requirement followed renamed status fields. An old app can connect to this
+local build but may show those statuses differently; disabling a version check does not repair
+an incompatible protocol. Desktop and phone apps are unchanged.
+
+The **Self-hosted macOS host** GitHub Actions workflow produces an Apple silicon standalone
+host. Back up your current binary and database, stop the service, replace its binary, and
+restart its existing launch agent. It keeps your Codync data and service configuration.
+The automatic host-update controls below apply to builds made without this switch.
 
 ## The desktop app
 

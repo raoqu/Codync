@@ -1,16 +1,17 @@
-name: Self-hosted macOS
+name: Self-hosted macOS host
 
 on:
   workflow_dispatch:
   push:
     branches: [fix/self-hosted-no-forced-updates]
+    paths: ["host/**"]
 
 permissions:
   contents: read
 
 concurrency:
   group: self-hosted-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   macos:
@@ -19,7 +20,6 @@ jobs:
     env:
       CODYNC_ENV: main
       CODYNC_SELF_HOSTED: '1'
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,15 +36,6 @@ jobs:
         with:
           workspaces: host
           shared-key: self-hosted-macos
-      - name: Desktop checks
-        working-directory: apps/desktop
-        env:
-          CODYNC_SELF_HOSTED: '0'
-        run: |
-          npm ci
-          npm run typecheck
-          npm run lint
-          npm test
       - name: Host compatibility and update policy tests
         working-directory: host
         run: |
@@ -56,29 +47,19 @@ jobs:
         working-directory: host
         run: |
           cargo build --locked --profile dev-app --target aarch64-apple-darwin
-          mkdir -p ../apps/desktop/build/native
-          cp target/aarch64-apple-darwin/dev-app/codync-host ../apps/desktop/build/native/codync-host
-          ../apps/desktop/build/native/codync-host compat | tee ../self-hosted-compat.json
+          mkdir -p ../build/self-hosted
+          cp target/aarch64-apple-darwin/dev-app/codync-host ../build/self-hosted/codync-host
+          ../build/self-hosted/codync-host compat | tee ../self-hosted-compat.json
           python3 -c 'import json; assert json.load(open("../self-hosted-compat.json"))["minApp"] == "0.0.0"'
-      - name: Build native helpers
-        run: |
-          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-          xcodegen generate --spec apps/project.yml
-          node apps/desktop/tools/native-screen.mjs main
-          node apps/desktop/tools/native-speech.mjs
-      - name: Package local desktop
-        working-directory: apps/desktop
-        run: |
-          node tools/account-config.mjs main
-          npm run build
-          npx electron-builder --mac --arm64 --config tools/self-hosted-builder.cjs --publish never
+      - name: Record binary checksum
+        run: shasum -a 256 build/self-hosted/codync-host > self-hosted-host.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: codync-self-hosted-macos-arm64
+          name: codync-self-hosted-host-macos-arm64
           path: |
-            apps/desktop/dist/codync-self-hosted-macos-arm64.zip
-            apps/desktop/build/native/codync-host
+            build/self-hosted/codync-host
             self-hosted-compat.json
+            self-hosted-host.sha256
           if-no-files-found: error
           retention-days: 30
       - name: Build isolated test host
@@ -86,6 +67,9 @@ jobs:
         env:
           CODYNC_ENV: dev
         run: cargo build --locked --profile dev-app
+      - name: Install desktop test dependencies
+        working-directory: apps/desktop
+        run: npm ci
       - name: Start isolated headless desktop
         working-directory: apps/desktop
         env:

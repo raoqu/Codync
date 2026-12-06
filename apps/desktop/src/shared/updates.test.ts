@@ -8,7 +8,7 @@ import { updaterFixture } from './test-support/updater.ts'
 
 const release = { version: '2.11.3' }
 
-for (const options of [{ packaged: false }, { main: false }, { selfHosted: true }]) {
+for (const options of [{ packaged: false }, { main: false }]) {
   test(`development builds never check, download or install: ${JSON.stringify(options)}`, async () => {
     const f = updaterFixture(options)
     f.updates.check()
@@ -18,18 +18,6 @@ for (const options of [{ packaged: false }, { main: false }, { selfHosted: true 
     assert.equal(f.timers.size, 0)
   })
 }
-
-test('a self-hosted app ignores saved upstream update settings and remote requests', async () => {
-  const f = updaterFixture({ selfHosted: true, prefs: { updatesAutoCheck: true, updatesAutoDownload: true } })
-  f.host.emit('updateRequested')
-  f.ipc.emit('updates:check')
-  f.ipc.emit('updates:install')
-  await f.tick(30_000)
-  assert.equal(f.updates.state.autoCheck, false)
-  assert.equal(f.updates.state.autoDownload, false)
-  assert.equal(f.calls.check + f.calls.download + f.calls.install, 0)
-  assert.equal(f.timers.size, 0)
-})
 
 test('an idle macOS installer job whose update request is gone is removed, at launch and hourly', async () => {
   assert.equal(updaterFixture({ shipIt: { request: false, job: 'idle' } }).shipIt.removed, 1)

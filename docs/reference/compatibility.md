@@ -1,23 +1,32 @@
 # Client and host compatibility
 
-## Self-hosted builds
+## Self-hosted hosts
 
-This fork supports an owner-managed build with `CODYNC_SELF_HOSTED=1` **at compile time** for
-both the Rust host and Electron app. The host advertises `minApp: "0.0.0"`, and its terminal
-client and desktop app do not stop connections or sending based on version floors. Feature
-availability checks and real transport/decoding errors still apply; disabling version floors
-does not add support for an incompatible protocol. Existing phone apps can connect without
-the host requiring an App Store upgrade.
+This fork supports an owner-managed **host** build with `CODYNC_SELF_HOSTED=1` at compile
+time (and `CODYNC_ENV=main` for the existing production data and service). It advertises
+`minApp: "0.0.0"`, so an existing desktop or phone app is not blocked by the host's client
+version floor. The terminal client in that same binary also ignores version floors. Client
+binaries are unchanged and retain their own minimum-host and decoding checks.
 
-Self-hosted binaries neither check for nor install official releases, including remote update
+The 2.57.0 floor was raised for renamed status words (`needsInput` to `needsYou`, `error` to
+`failed`) and removal of `permission`, not a host runtime dependency. Disabling the blanket
+floor lets old clients connect; it does not restore the old UI's interpretation of these fields
+or add support for an incompatible transport. Actual protocol errors remain errors.
+
+Self-hosted hosts neither check for nor install official releases, including remote update
 requests and saved automatic-update preferences. Updates are manual replacements built from
-this fork. Official builds made without this switch retain their existing update policy.
+this fork. Builds without this switch retain the upstream policy; hosted Codync Cloud policy
+is unchanged.
 
-The **Self-hosted macOS** GitHub Actions workflow builds the Apple silicon standalone host and
-desktop ZIP without the upstream maintainer's signing keys. Download its artifact, keep a
-backup of the current binary and database, stop the old service/app, then replace them. The
-app retains the production identity and uses the existing `~/.codync` data. This local macOS
-build does not change the iOS or Android binaries or the hosted Codync Cloud update policy.
+The **Self-hosted macOS host** GitHub Actions workflow builds the Apple silicon standalone
+host without upstream signing keys. Download its artifact, back up the binary and database,
+stop the old service, and replace its binary before restarting the existing launch agent.
+Keep its existing configuration and `~/.codync` data. A local equivalent is:
+
+```sh
+cd host
+CODYNC_ENV=main CODYNC_SELF_HOSTED=1 cargo build --locked --profile dev-app
+```
 
 Clients (iPhone, desktop app on macOS, Linux and Windows, terminal client) and the host update on
 different schedules: the iPhone app waits for App Review, the desktop app and standalone hosts

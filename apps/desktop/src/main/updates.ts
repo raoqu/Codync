@@ -9,7 +9,6 @@ import type { UpdateState } from '../shared/ipc'
 import { isMainEnvironment } from './account'
 import { identity } from './environment'
 import { prefs, type HostController } from './host-controller'
-import { SELF_HOSTED } from '../shared/deployment'
 
 const { autoUpdater } = electronUpdater
 
@@ -19,7 +18,7 @@ const { autoUpdater } = electronUpdater
  * coordinates its background services before the installer replaces the app: the host is
  * stopped first, and a restart marker makes the next launch reinstall it from the new bundle.
  */
-const enabled = !SELF_HOSTED && app.isPackaged && isMainEnvironment()
+const enabled = app.isPackaged && isMainEnvironment()
 const shipIt = `${identity.appId}.ShipIt`
 
 const bundlePath = () => join(app.getPath('exe'), '../../..')
@@ -34,7 +33,6 @@ const REQUEST_WAIT = 10 * 60_000
  * the new release after an install, this one after a failed attempt.
  */
 export function yieldsToInstall(): boolean {
-  if (!enabled) return false
   const pending = prefs.get('updateInstalling') as { version: string; at: number } | undefined
   if (!pending) return false
   const installing = pending.version !== app.getVersion() && Date.now() - pending.at < 120_000 && shipItRunning()
@@ -57,9 +55,9 @@ export class Updates extends EventEmitter<{ change: []; upToDate: []; setAutoChe
     downloadPercent: null,
     staged: false,
     installing: false,
-    autoCheck: enabled && prefs.get('updatesAutoCheck') !== false,
+    autoCheck: prefs.get('updatesAutoCheck') !== false,
     // On unless turned off: installs still wait until Codync is idle.
-    autoDownload: enabled && prefs.get('updatesAutoDownload') !== false,
+    autoDownload: prefs.get('updatesAutoDownload') !== false,
     lastCheck: (prefs.get('updatesLastCheck') as number | undefined) ?? null,
     error: null,
   }
